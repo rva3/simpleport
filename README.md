@@ -7,7 +7,7 @@ Convient traits for the `serialport` crate (and `no_std` too).
 use simpleport::{SimpleRead, SimpleWrite};
 
 struct USB {
-    /// Let's say this is `void recv(void* buf, u32 size, u32 timeout)`
+    /// Let's say this is `u32 recv(void* buf, u32 size, u32 timeout)`
     recv: unsafe extern "C" fn(*mut u8, u32, u32) -> u32,
     /// ...and this is `void send(void* const buf, u32 size)` from the C layer of the firmware.
     send: unsafe extern "C" fn(*const u8, u32),
