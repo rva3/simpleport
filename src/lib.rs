@@ -7,12 +7,6 @@ extern crate alloc;
 #[cfg(feature = "serialport")]
 use serialport::SerialPort;
 
-use crate::err::Error;
-
-pub mod err;
-
-pub type Result<T> = core::result::Result<T, Error>;
-
 #[cfg(feature = "serialport")]
 pub type Port = alloc::boxed::Box<dyn SerialPort>;
 
@@ -34,26 +28,23 @@ pub trait ToBytes<const N: usize> {
 
 /// Read from the underlying source.
 pub trait SimpleRead {
+    /// Error type
+    type Error;
+
     /// Reads bytes into the provided `buf` until it is full.
-    ///
-    /// # Errors
-    /// - `std` feature enabled: `std::io::Read` errors may be raised.
-    /// - `serialport` feature enabled: `serialport::Error` errors may be raised.
-    ///
-    /// Expected to be infallible on the no_std, unless `alloc` feature enabled, which allows to raise custom errors (using `Box<dyn core::error::Error>`).
-    fn read(&mut self, buf: &mut [u8]) -> Result<()>;
+    fn read(&mut self, buf: &mut [u8]) -> Result<(), Self::Error>;
 
     /// Read `N` big endian bytes from the underlying source and convert into `T`.
     ///
     /// # Example:
     /// ```
-    /// # use simpleport::{SimpleRead, Result};
-    /// # fn run<R: SimpleRead>(mut port: R) -> Result<()> {
+    /// # use simpleport::{SimpleRead};
+    /// # fn run<R: SimpleRead>(mut port: R) -> Result<(), std::io::Error> where std::io::Error: From<<R as SimpleRead>::Error> {
     /// let value: u32 = port.simple_read_be()?;
     /// # Ok(())
     /// # }
     /// ```
-    fn simple_read_be<T: FromBytes<N>, const N: usize>(&mut self) -> Result<T> {
+    fn simple_read_be<T: FromBytes<N>, const N: usize>(&mut self) -> Result<T, Self::Error> {
         let mut bytes = [0; N];
         Self::read(self, &mut bytes)?;
         Ok(T::from_be(bytes))
@@ -63,13 +54,13 @@ pub trait SimpleRead {
     ///
     /// # Example:
     /// ```
-    /// # use simpleport::{SimpleRead, Result};
-    /// # fn run<R: SimpleRead>(mut port: R) -> Result<()> {
+    /// # use simpleport::SimpleRead;
+    /// # fn run<R: SimpleRead>(mut port: R) -> Result<(), std::io::Error> where std::io::Error: From<<R as SimpleRead>::Error> {
     /// let value: u32 = port.simple_read_le()?;
     /// # Ok(())
     /// # }
     /// ```
-    fn simple_read_le<T: FromBytes<N>, const N: usize>(&mut self) -> Result<T> {
+    fn simple_read_le<T: FromBytes<N>, const N: usize>(&mut self) -> Result<T, Self::Error> {
         let mut bytes = [0; N];
         Self::read(self, &mut bytes)?;
         Ok(T::from_le(bytes))
@@ -78,53 +69,53 @@ pub trait SimpleRead {
     /// Read `u8` from the underlying source.
     ///
     /// Note that u8 doesn't have endianness.
-    fn read_u8(&mut self) -> Result<u8> {
+    fn read_u8(&mut self) -> Result<u8, Self::Error> {
         self.simple_read_be()
     }
 
     /// Read `u16` from the underlying source using big endian.
-    fn read_u16_be(&mut self) -> Result<u16> {
+    fn read_u16_be(&mut self) -> Result<u16, Self::Error> {
         self.simple_read_be()
     }
 
     /// Read `u32` from the underlying source using big endian.
-    fn read_u32_be(&mut self) -> Result<u32> {
+    fn read_u32_be(&mut self) -> Result<u32, Self::Error> {
         self.simple_read_be()
     }
 
     /// Read `u16` from the underlying source using little endian.
-    fn read_u16_le(&mut self) -> Result<u16> {
+    fn read_u16_le(&mut self) -> Result<u16, Self::Error> {
         self.simple_read_le()
     }
 
     /// Read `u32` from the underlying source using little endian.
-    fn read_u32_le(&mut self) -> Result<u32> {
+    fn read_u32_le(&mut self) -> Result<u32, Self::Error> {
         self.simple_read_le()
     }
 }
 
 /// Write to the underlying source.
 pub trait SimpleWrite {
+    /// Error type
+    type Error;
+
     /// Write from the `buf`.
-    ///
-    /// # Errors
-    /// - `std` feature enabled: `std::io::Write` errors may be raised.
-    /// - `serialport` feature enabled: `serialport::Error` errors may be raised.
-    ///
-    /// Expected to be infallible on the no_std, unless `alloc` feature enabled, which allows to raise custom errors (using `Box<dyn core::error::Error>`).
-    fn write(&mut self, buf: &[u8]) -> Result<()>;
+    fn write(&mut self, buf: &[u8]) -> Result<(), Self::Error>;
 
     /// Write `T` which will result `N` big endian bytes.
     ///
     /// # Example:
     /// ```
-    /// # use simpleport::{SimpleWrite, Result};
-    /// # fn run<W: SimpleWrite>(mut port: W) -> Result<()> {
+    /// # use simpleport::SimpleWrite;
+    /// # fn run<W: SimpleWrite>(mut port: W) -> Result<(), std::io::Error> where std::io::Error: From<<W as SimpleWrite>::Error> {
     /// port.simple_write_be(0u32)?;
     /// # Ok(())
     /// # }
     /// ```
-    fn simple_write_be<T: ToBytes<N>, const N: usize>(&mut self, value: T) -> Result<()> {
+    fn simple_write_be<T: ToBytes<N>, const N: usize>(
+        &mut self,
+        value: T,
+    ) -> Result<(), Self::Error> {
         Self::write(self, &value.to_be())
     }
 
@@ -132,40 +123,43 @@ pub trait SimpleWrite {
     ///
     /// # Example:
     /// ```
-    /// # use simpleport::{SimpleWrite, Result};
-    /// # fn run<W: SimpleWrite>(mut port: W) -> Result<()> {
+    /// # use simpleport::SimpleWrite;
+    /// # fn run<W: SimpleWrite>(mut port: W) -> Result<(), std::io::Error> where std::io::Error: From<<W as SimpleWrite>::Error> {
     /// port.simple_write_le(0u32)?;
     /// # Ok(())
     /// # }
     /// ```
-    fn simple_write_le<T: ToBytes<N>, const N: usize>(&mut self, value: T) -> Result<()> {
+    fn simple_write_le<T: ToBytes<N>, const N: usize>(
+        &mut self,
+        value: T,
+    ) -> Result<(), Self::Error> {
         Self::write(self, &value.to_le())
     }
 
     /// Write `u8` to the underlying source.
     ///
     /// Note that u8 doesn't have endianness.
-    fn write_u8(&mut self, value: u8) -> Result<()> {
+    fn write_u8(&mut self, value: u8) -> Result<(), Self::Error> {
         self.simple_write_be(value)
     }
 
     /// Write `u16` to the underlying source as big endian bytes.
-    fn write_u16_be(&mut self, value: u16) -> Result<()> {
+    fn write_u16_be(&mut self, value: u16) -> Result<(), Self::Error> {
         self.simple_write_be(value)
     }
 
     /// Write `u32` to the underlying source as big endian bytes.
-    fn write_u32_be(&mut self, value: u32) -> Result<()> {
+    fn write_u32_be(&mut self, value: u32) -> Result<(), Self::Error> {
         self.simple_write_be(value)
     }
 
     /// Write `u16` to the underlying source as little endian bytes.
-    fn write_u16_le(&mut self, value: u16) -> Result<()> {
+    fn write_u16_le(&mut self, value: u16) -> Result<(), Self::Error> {
         self.simple_write_le(value)
     }
 
     /// Write `u32` to the underlying source as little endian bytes.
-    fn write_u32_le(&mut self, value: u32) -> Result<()> {
+    fn write_u32_le(&mut self, value: u32) -> Result<(), Self::Error> {
         self.simple_write_le(value)
     }
 }
@@ -232,14 +226,18 @@ impl ToBytes<4> for u32 {
 
 #[cfg(feature = "std")]
 impl<T: std::io::Read> SimpleRead for T {
-    fn read(&mut self, buf: &mut [u8]) -> Result<()> {
+    type Error = std::io::Error;
+
+    fn read(&mut self, buf: &mut [u8]) -> Result<(), Self::Error> {
         self.read_exact(buf).map_err(|e| e.into())
     }
 }
 
 #[cfg(feature = "std")]
 impl<T: std::io::Write> SimpleWrite for T {
-    fn write(&mut self, buf: &[u8]) -> Result<()> {
+    type Error = std::io::Error;
+
+    fn write(&mut self, buf: &[u8]) -> Result<(), Self::Error> {
         self.write_all(buf).map_err(|e| e.into())
     }
 }
