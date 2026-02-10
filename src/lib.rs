@@ -1,15 +1,6 @@
 #![cfg_attr(not(feature = "std"), no_std)]
 #![doc = include_str!("../README.md")]
 
-#[cfg(feature = "alloc")]
-extern crate alloc;
-
-#[cfg(feature = "serialport")]
-use serialport::SerialPort;
-
-#[cfg(feature = "serialport")]
-pub type Port = alloc::boxed::Box<dyn SerialPort>;
-
 /// Convert an array of `N` bytes into this type.
 pub trait FromBytes<const N: usize> {
     /// Convert from the big endian bytes.

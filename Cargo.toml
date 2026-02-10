@@ -4,10 +4,4 @@ version = "0.1.0"
 edition = "2024"
 
 [features]
-alloc = []
-std = ["thiserror/std", "alloc"]
-serialport = ["dep:serialport", "alloc"]
-
-[dependencies]
-serialport = { version = "4.8.1", optional = true }
-thiserror = { version = "2.0.17", default-features = false }
+std = []

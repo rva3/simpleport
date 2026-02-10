@@ -1,6 +1,5 @@
 # simpleport
-
-Convient traits for the `serialport` crate (and `no_std` too).
+Convenient traits for the bare-metal I/O.
 
 ## Implementing for `no_std`:
 ```rust
